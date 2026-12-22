@@ -2,7 +2,7 @@ import base64
 import io
 import math
 import tkinter as tk
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from tkinter import colorchooser, filedialog, messagebox, simpledialog, ttk
 from typing import Callable, Optional
@@ -109,6 +109,7 @@ class WhiteboardApp:
         edit_menu.add_command(label="Undo", accelerator="Ctrl+Z", command=self.undo)
         edit_menu.add_command(label="Redo", accelerator="Ctrl+Y", command=self.redo)
         edit_menu.add_separator()
+        edit_menu.add_command(label="Duplicate", accelerator="Ctrl+D", command=self.duplicate_selected)
         edit_menu.add_command(label="Clear", command=self.clear_canvas)
 
         view_menu = tk.Menu(menu, tearoff=False)
@@ -259,6 +260,7 @@ class WhiteboardApp:
             "<Control-s>": self.save_png,
             "<Control-z>": self.undo,
             "<Control-y>": self.redo,
+            "<Control-d>": self.duplicate_selected,
             "<Delete>": self.delete_selected,
             "<Escape>": self.cancel_action,
             "<Key-p>": lambda: self.set_tool("pen"),
@@ -600,6 +602,21 @@ class WhiteboardApp:
         self.selected = None
         self.move_start = None
 
+    def duplicate_selected(self) -> None:
+        if not self.selected or self.move_start is not None:
+            self.status_text.set("Select an object and finish dragging before duplicating.")
+            return
+        shape = replace(self.selected, coords=self.selected.coords.copy(), item_id=None, photo=None)
+        self.shift_model(shape, 20, 20)
+        self.restore_shape(shape)
+        self.selected = shape
+        self.update_selection_box()
+        self.add_history(HistoryCommand(
+            undo=lambda: self.remove_shape(shape),
+            redo=lambda: self.restore_shape(shape),
+        ))
+        self.status_text.set("Duplicated selection.")
+
     def delete_selected(self) -> None:
         if not self.selected:
             return
@@ -613,6 +630,9 @@ class WhiteboardApp:
         )
 
     def add_history(self, command: HistoryCommand) -> None:
+        if self.saved_index > self.history_index:
+            # The saved revision belongs to the redo branch being discarded.
+            self.saved_index = -1
         del self.history[self.history_index:]
         self.history.append(command)
         self.history_index += 1
@@ -825,6 +845,9 @@ class WhiteboardApp:
 
         for shape in self.shapes:
             coords = [round(value) for value in shape.coords]
+            if shape.kind in ("rectangle", "ellipse"):
+                coords[::2] = sorted(coords[::2])
+                coords[1::2] = sorted(coords[1::2])
             if shape.kind == "freehand":
                 if len(coords) >= 4:
                     draw.line(coords, fill=shape.color, width=max(1, shape.width), joint="curve")

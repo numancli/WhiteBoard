@@ -38,6 +38,7 @@ python app.py
 | `P`, `E`, `R`, `C`, `L`, `A`, `T`, `V` | Pen, eraser, rectangle, circle, line, arrow, text, select |
 | `G` | Toggle grid |
 | `+` / `-` | Zoom in / out |
+| `Ctrl+D` | Duplicate selected object |
 | `Delete` | Delete selected object |
 | `Shift` while drawing | Constrain a shape |
 
