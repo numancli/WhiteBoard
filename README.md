@@ -15,6 +15,12 @@ Made by **[byte4day](https://github.com/byte4day)**.
 - Zoom, pan, optional grid, and keyboard shortcuts
 - Open an image onto the canvas and export drawings to PNG
 
+## Continue editing later
+
+Use **Ctrl+Shift+S** to save an editable `.board` file and **Ctrl+Shift+O** to reopen it. Each shape, text item, stroke and imported image stays separate. Embedded PNGs travel with the drawing. Undo history starts fresh when you reopen. Ctrl+S still exports a flat PNG. The exit prompt saves an editable board. Save the board separately before exporting a PNG if you want both.
+
+Board files support up to 64 MiB, 20,000 objects and 24 million embedded image pixels combined.
+
 ## Requirements
 
 - Python 3.10+

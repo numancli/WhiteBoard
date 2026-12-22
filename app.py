@@ -7,6 +7,7 @@ from pathlib import Path
 from tkinter import colorchooser, filedialog, messagebox, simpledialog, ttk
 from typing import Callable, Optional
 
+from project import load_project, save_project
 from PIL import Image, ImageDraw, ImageFont
 
 
@@ -100,7 +101,9 @@ class WhiteboardApp:
         menu = tk.Menu(self.root)
         file_menu = tk.Menu(menu, tearoff=False)
         file_menu.add_command(label="New", accelerator="Ctrl+N", command=self.new_canvas)
-        file_menu.add_command(label="Open...", accelerator="Ctrl+O", command=self.open_image)
+        file_menu.add_command(label="Open editable board…", accelerator="Ctrl+Shift+O", command=self.open_board)
+        file_menu.add_command(label="Save editable board…", accelerator="Ctrl+Shift+S", command=self.save_board)
+        file_menu.add_command(label="Open image...", accelerator="Ctrl+O", command=self.open_image)
         file_menu.add_command(label="Save PNG...", accelerator="Ctrl+S", command=self.save_png)
         file_menu.add_separator()
         file_menu.add_command(label="Exit", command=self.on_exit)
@@ -256,6 +259,8 @@ class WhiteboardApp:
 
         bindings = {
             "<Control-n>": self.new_canvas,
+            "<Control-Shift-O>": self.open_board,
+            "<Control-Shift-S>": self.save_board,
             "<Control-o>": self.open_image,
             "<Control-s>": self.save_png,
             "<Control-z>": self.undo,
@@ -729,6 +734,10 @@ class WhiteboardApp:
                     self.canvas.itemconfigure(shape.item_id, width=max(1, width))
                 elif shape.kind == "text":
                     self.canvas.itemconfigure(shape.item_id, font=("Arial", max(1, round(shape.font_size * self.zoom))))
+        # Recreated images must keep their position underneath later annotations.
+        for shape in self.shapes:
+            if shape.item_id is not None:
+                self.canvas.tag_raise(shape.item_id)
         self.draw_grid()
         self.update_scrollregion()
         self.status_text.set(f"Zoom: {round(self.zoom * 100)}%")
@@ -808,6 +817,45 @@ class WhiteboardApp:
             self.status_text.set(f"Opened {Path(path).name}")
         except (OSError, ValueError) as error:
             messagebox.showerror("Open Failed", f"Unable to open this image.\n\n{error}", parent=self.root)
+
+    def save_board(self) -> None:
+        path = filedialog.asksaveasfilename(parent=self.root, title="Save editable board",
+                                            defaultextension=".board", filetypes=[("Whiteboard", "*.board")])
+        if not path:
+            return
+        try:
+            save_project(path, self.shapes)
+        except (ValueError, OSError) as error:
+            messagebox.showerror("Save Failed", str(error), parent=self.root)
+            return
+        self.saved_index = self.history_index
+        self.update_title()
+        self.status_text.set(f"Saved editable board: {Path(path).name}")
+
+    def open_board(self) -> None:
+        path = filedialog.askopenfilename(parent=self.root, title="Open editable board",
+                                          filetypes=[("Whiteboard", "*.board")])
+        if not path:
+            return
+        try:
+            shapes = [Shape(**row) for row in load_project(path)]
+        except (ValueError, OSError, RecursionError, Image.DecompressionBombError, SyntaxError) as error:
+            messagebox.showerror("Open Failed", str(error), parent=self.root)
+            return
+        if self.is_modified() and not messagebox.askyesno("Open Board", "Discard unsaved changes?", parent=self.root):
+            return
+        self.reset_document()
+        self.canvas_width, self.canvas_height = 2200, 1500
+        for shape in shapes:
+            self.create_item(shape)
+            self.shapes.append(shape)
+            bounds = self.canvas.bbox(shape.item_id)
+            if bounds:
+                self.canvas_width = max(self.canvas_width, bounds[2] + 80)
+                self.canvas_height = max(self.canvas_height, bounds[3] + 80)
+        self.update_scrollregion()
+        self.draw_grid()
+        self.status_text.set(f"Opened editable board: {Path(path).name}")
 
     def save_png(self) -> None:
         path = filedialog.asksaveasfilename(
@@ -892,13 +940,12 @@ class WhiteboardApp:
 
     def on_exit(self) -> None:
         if self.is_modified():
-            answer = messagebox.askyesnocancel("Exit Whiteboard", "Save changes before exiting?", parent=self.root)
+            answer = messagebox.askyesnocancel("Exit Whiteboard", "Save an editable board before exiting?", parent=self.root)
             if answer is None:
                 return
             if answer:
-                previous = self.saved_index
-                self.save_png()
-                if self.saved_index != self.history_index and previous != self.history_index:
+                self.save_board()
+                if self.is_modified():
                     return
         self.root.destroy()
 
