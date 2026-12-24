@@ -2,7 +2,7 @@
 
 A polished desktop drawing board built with Python and Tkinter. Create quick sketches, annotate ideas, add shapes and text, then export the canvas as a PNG.
 
-Made by **[byte4day](https://github.com/byte4day)**.
+Made by **[numancli](https://github.com/numancli)**.
 
 ## Features
 
@@ -29,7 +29,7 @@ Board files support up to 64 MiB, 20,000 objects and 24 million embedded image p
 ## Run locally
 
 ```bash
-git clone https://github.com/byte4day/WhiteBoard.git
+git clone https://github.com/numancli/WhiteBoard.git
 cd WhiteBoard
 python -m pip install -r requirements.txt
 python app.py
